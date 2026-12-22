@@ -182,6 +182,44 @@ func TestClearRefusesNormalProfile(t *testing.T) {
 	}
 }
 
+func TestToggleKeyHelp(t *testing.T) {
+	m := model{w: 120, h: 50}
+	check := func(want string) {
+		t.Helper()
+		if !strings.Contains(m.View(), want) {
+			t.Errorf("%dx%d: missing help hint %q", m.w, m.h, want)
+		}
+	}
+	resize := func(w, h int) {
+		next, _ := m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+		m = next.(model)
+	}
+
+	// Until the first key press the footer follows the terminal size.
+	check("short help")
+	resize(60, 18)
+	check("all keys")
+	resize(120, 50)
+	check("short help")
+
+	m, _ = press(m, "?")
+	check("all keys")
+	m, _ = press(m, "?")
+	check("short help")
+	resize(60, 18)
+	check("short help")
+	m, _ = press(m, "?")
+	check("all keys")
+	resize(120, 50)
+	check("all keys")
+
+	m = model{w: 60, h: 18}
+	m, _ = press(m, "?")
+	check("short help")
+	m, _ = press(m, "?")
+	check("all keys")
+}
+
 func TestViewFitsTerminal(t *testing.T) {
 	useFlags = true
 	codes := strings.Fields("AE AL AR AT AU BE BG BR CA CH CL CN CO CZ DE DK EE ES FI FR GB GR HK HR HU ID IE IL IN IT JP KR LT LV MX MY NL NO NZ PL PT RO RS SE SG SK TH TR UA US VN ZA")
