@@ -211,7 +211,7 @@ type model struct {
 	ipType   int
 	cursor   int
 	busy     string
-	help     bool   // show the full key list even on a short terminal.
+	fullHelp *bool  // nil lets the terminal size decide until the first press of ?.
 	confirm  string // text of the pending yes/no prompt, empty when none.
 	prompt   string // which prompt is pending, "clear" or "separate".
 	msg      string
@@ -708,7 +708,8 @@ func (m model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.prompt, m.confirm = "clear", fmt.Sprintf("%s (%s)", bundledProfile, humanSize(size))
 	case "?":
-		m.help = !m.help
+		_, full := m.keyFooter()
+		m.fullHelp = new(!full)
 	case "r":
 		m.msg = "refreshing"
 		return m, tea.Batch(func() tea.Msg { return fetchStatus() }, fetchCodes(ipTypes[m.ipType]))
@@ -748,17 +749,32 @@ func (m model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m model) viewWidth() int {
+	if m.w <= 0 {
+		return 80
+	}
+	return m.w
+}
+
+// keyFooter returns the visible key hints and whether they show the full list.
+func (m model) keyFooter() (string, bool) {
+	width := m.viewWidth()
+	footer := renderKeys(keyHelp, width)
+	full := m.h <= 0 || (strings.Count(footer, "\n")+1)*6 <= m.h
+	if m.fullHelp != nil {
+		full = *m.fullHelp
+	}
+	if full {
+		return footer, true
+	}
+	return renderKeys(shortKeys, width), false
+}
+
 func (m model) View() string {
 	var b strings.Builder
 	st := m.st
-	width := m.w
-	if width <= 0 {
-		width = 80
-	}
-	footer := renderKeys(keyHelp, width)
-	if !m.help && m.h > 0 && (strings.Count(footer, "\n")+1)*6 > m.h {
-		footer = renderKeys(shortKeys, width)
-	}
+	width := m.viewWidth()
+	footer, _ := m.keyFooter()
 	switch m.prompt {
 	case "clear":
 		footer = warn.Render("Delete the separate Chrome data used by the proxy?") + "\n" + m.confirm + "\n" +
